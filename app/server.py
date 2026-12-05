@@ -13,6 +13,7 @@ sys.path.insert(0, ROOT)
 import aula_f75 as A  # noqa: E402
 import battery_health as H  # noqa: E402
 import keychron_mouse as KM  # noqa: E402
+import aula_music as MUS  # noqa: E402
 
 # Notices typing (timestamps only) so battery reads happen only while the keyboard is in use:
 # every read resets the keyboard's sleep timer, so polling an idle keyboard would keep it awake.
@@ -63,6 +64,24 @@ def with_device(fn):
                 drop_device()
                 if attempt:
                     raise NoDevice("Lost the keyboard connection. Replug the receiver and try again.")
+
+
+# Music sync streams live colours from a background thread, one frame at a time through
+# with_device, so the rest of the app keeps working while it runs. It only lives as long
+# as this server (the app window), and refuses to run in Steam Deck Game Mode.
+MUSIC = MUS.MusicSync(with_device)
+
+
+def music_action(body):
+    act = body.get("action", "settings")
+    opts = {k: body[k] for k in ("effect", "sensitivity", "smooth", "brightness", "color") if k in body}
+    if act == "start":
+        MUSIC.start(**opts)
+    elif act == "stop":
+        MUSIC.stop()
+    else:
+        MUSIC.configure(**opts)
+    return MUSIC.status()
 
 
 # ------------------------------------------------------------------ state
@@ -333,6 +352,8 @@ class Handler(BaseHTTPRequestHandler):
                     return self._json(200, {"battery": battery_live()})
                 if path == "/api/battery-health":
                     return self._json(200, battery_health())
+                if path == "/api/music":
+                    return self._json(200, MUSIC.status())
                 if path == "/api/mouse-info":
                     try:
                         return self._json(200, with_mouse(mouse_info))
@@ -383,9 +404,21 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json(200, {"ok": False, "error": str(e)})
             except (KeyError, ValueError) as e:
                 return self._json(400, {"ok": False, "error": f"Bad request: {e}"})
+        if name == "music":
+            try:
+                body = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))) or b"{}")
+                return self._json(200, dict(music_action(body), ok=True))
+            except NoDevice as e:
+                return self._json(200, {"ok": False, "error": str(e)})
+            except A.DeviceError as e:
+                return self._json(200, {"ok": False, "error": wake_hint(e)})
+            except (KeyError, ValueError, TypeError) as e:
+                return self._json(400, {"ok": False, "error": f"Bad request: {e}"})
         fn = ACTIONS.get(name)
         if not fn:
             return self._json(404, {"error": "not found"})
+        if name in ("lighting", "restore") and MUSIC.running:
+            MUSIC.stop(restore=False)        # picking an effect (or restoring a backup) ends music sync
         try:
             body = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))) or b"{}")
             res = with_device(lambda d: fn(d, body)) or {}
@@ -491,8 +524,13 @@ def watchdog(srv, idle=25):
 
 
 if __name__ == "__main__":
+    import signal
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))   # so the finally below still runs
     srv = serve()
     port = srv.server_address[1]
     print(f"http://127.0.0.1:{port}/?t={TOKEN}", flush=True)
     threading.Thread(target=watchdog, args=(srv,), daemon=True).start()
-    srv.serve_forever()
+    try:
+        srv.serve_forever()
+    finally:
+        MUSIC.stop()                         # window closed: put the normal lighting back

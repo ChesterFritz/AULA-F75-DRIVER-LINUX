@@ -1,10 +1,15 @@
 [Unit]
 Description=AULA F75 battery logger (for the battery health estimate)
+# Desktop sessions only: start with the graphical session, stop when it ends,
+# and skip Steam Deck Game Mode (gamescope-session), so nothing runs while gaming.
+PartOf=graphical-session.target
+After=graphical-session.target
 
 [Service]
+ExecCondition=/bin/sh -c '! systemctl --user -q is-active gamescope-session.service gamescope-session.target'
 ExecStart=/usr/bin/python3 %h/aula-f75/aula_f75.py battery-log
 Restart=on-failure
 RestartSec=30
 
 [Install]
-WantedBy=default.target
+WantedBy=graphical-session.target

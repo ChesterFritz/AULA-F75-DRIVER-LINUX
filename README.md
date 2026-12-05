@@ -233,7 +233,7 @@ aula-f75 restore my-setup.json
 
 The F75 only reports its charge level and whether it's charging. It has no wear counter, so the health shown is an **estimate**:
 
-- The logger (`aula-f75 battery-log`, installed as the user service `aula-f75-battery`) takes a reading every 10 minutes **while you're typing**, into `~/.local/share/aula-f75/battery-log.jsonl`.
+- The logger (`aula-f75 battery-log`, installed as the user service `aula-f75-battery`) takes a reading every 10 minutes **while you're typing**, into `~/.local/share/aula-f75/battery-log.jsonl`. It runs only in a desktop session: it stops when you log out and never starts in Steam Deck Game Mode, so it costs nothing while you play.
 - It compares how many percent your battery uses per hour awake, for your brightness, with a new battery: 4000 mAh, about 17.5 hours with the default lighting and 266.5 hours with the lights off. It also compares how fast it charges (5 V, 700 mA) between 5% and 85%.
 - A rough estimate appears after about 10% of drain or charge has been seen, and it gets better after 40%. One full drain and recharge gives the best result.
 

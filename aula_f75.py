@@ -843,6 +843,12 @@ def cmd_restore(dev, a):
     print("restored " + ", ".join(done))
 
 
+def cmd_music(dev, a):
+    sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+    import aula_music
+    aula_music.cli(dev, a)
+
+
 def cmd_modes(_dev, _a):
     print(" id  name            speed  color")
     print("  0  off")
@@ -894,6 +900,15 @@ def main():
     q.add_argument("--gap", type=int, default=15, help="ms between events (default 15)")
     q.add_argument("--type1", action="store_true", help="encode key events as type 1 (stored, but the F75 doesn't play them)")
     q = msp.add_parser("delete"); q.add_argument("id", type=int)
+    p = sp.add_parser("music", help="make the lighting follow the music playing on this computer (Ctrl+C stops)")
+    p.add_argument("-e", "--effect", choices=["pulse", "bars", "ripple", "glow"], default="pulse",
+                   help="pulse (default), bars, ripple or glow")
+    p.add_argument("--sensitivity", type=int, choices=range(11), default=5, metavar="0-10",
+                   help="how easily a beat triggers (default 5)")
+    p.add_argument("--smooth", type=int, choices=range(11), default=5, metavar="0-10",
+                   help="0 = snappy, 10 = smooth (default 5)")
+    p.add_argument("-b", "--brightness", type=int, choices=range(1, 10), default=9, metavar="1-9")
+    p.add_argument("-c", "--color", metavar="RRGGBB", help="one colour instead of rainbow")
     a = ap.parse_args()
     if a.cmd == "palette" and (a.slot is None) != (a.rgb is None):
         ap.error("palette needs both SLOT and RRGGBB, or neither")

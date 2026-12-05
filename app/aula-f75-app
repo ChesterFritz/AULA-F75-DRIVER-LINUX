@@ -51,6 +51,8 @@ def main():
         open_window(url)
         return
     import server
+    import signal
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))   # so the cleanup below still runs
     srv = server.serve()
     port = srv.server_address[1]
     url = f"http://127.0.0.1:{port}/?t={server.TOKEN}"
@@ -63,6 +65,7 @@ def main():
     try:
         srv.serve_forever()
     finally:
+        server.MUSIC.stop()            # window closed: put the normal lighting back
         try:
             os.remove(STATE)
         except OSError:
